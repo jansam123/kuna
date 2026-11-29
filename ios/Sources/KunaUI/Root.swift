@@ -85,6 +85,14 @@ public struct RootView: View {
         if locked { unlock() } else { model.becomeActive() }
       case .background:
         left = left ?? Date()
+        // what waits for a turn's end is typed now, with a few seconds asked of iOS to do it in
+        if open.handOver() {
+          let asked = UIApplication.shared.beginBackgroundTask()
+          Task {
+            try? await Task.sleep(for: .seconds(8))
+            UIApplication.shared.endBackgroundTask(asked)
+          }
+        }
         model.enterBackground()
       default: break
       }

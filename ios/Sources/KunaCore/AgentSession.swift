@@ -60,6 +60,8 @@ public final class AgentSession {
   /// output that came, counted, for reading the screen only when it changed
   @ObservationIgnored private var outputs = 0
   @ObservationIgnored private var draining: Task<Void, Never>?
+  /// the app is being left with messages queued
+  @ObservationIgnored private var leaving = false
   /// the host's own commands and skills, asked for once
   @ObservationIgnored private var found: String?
 
@@ -196,8 +198,15 @@ public final class AgentSession {
     if queued.isEmpty { queueProblem = nil }
   }
 
-  /// Type the queued messages, as one, once the agent has been out of its turn for two seconds;
-  /// not while it waits for an answer, which they would give.
+  /// The app is being left: what is queued is typed now, in the middle of the turn, and waits in
+  /// Claude Code's own queue. The phone may sleep long before the turn is over, and nothing is
+  /// typed from a sleeping phone.
+  public func handOver() {
+    leaving = !queued.isEmpty
+  }
+
+  /// Type the queued messages, as one, once the agent has been out of its turn for two seconds
+  /// (or at once when the app is left); not while it waits for an answer, which they would give.
   private func drain() {
     guard draining == nil else { return }
     draining = Task { [weak self] in
@@ -205,7 +214,9 @@ public final class AgentSession {
       while !Task.isCancelled, let self, !self.queued.isEmpty {
         let status = self.model.agent(self.key)?.status ?? "working"
         calm = ["working", "starting", "waiting"].contains(status) ? 0 : calm + 1
-        if calm >= 2, let agent = self.model.agent(self.key) {
+        let leaving = self.leaving && status != "waiting"
+        self.leaving = false
+        if calm >= 2 || leaving, let agent = self.model.agent(self.key) {
           let now = self.queued
           do {
             try await self.deliver(now.map(\.text).joined(separator: "\n\n"), agent)
@@ -382,9 +393,12 @@ public final class AgentSession {
     defer { attaching = false }
     reader?.cancel()
     modelsLog.debug("terminal: opening")
-    let session = try await model.terminal(agent, cols: size.cols, rows: size.rows)
+    let asked = size
+    let session = try await model.terminal(agent, cols: asked.cols, rows: asked.rows)
     modelsLog.debug("terminal: open")
     terminal = session
+    // its view was laid out while it was being opened: drawn at the old size, it looked wrong until the next resize
+    if size != asked { session.resize(cols: size.cols, rows: size.rows) }
     terminalEnded = false
     gotOutput = false
     replay = Data()

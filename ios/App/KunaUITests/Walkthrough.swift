@@ -168,6 +168,17 @@ final class Walkthrough: XCTestCase {
             XCTAssertFalse(queued.exists, "the message taken back is still queued")
             shot("viewer-unqueued")
           }
+          // queued and the app left: typed at once, for Claude Code to keep until the turn is over (a sleeping phone types nothing)
+          prompt.typeText("Use a log scale")
+          app.buttons.matching(identifier: "send").allElementsBoundByIndex.last(where: \.isHittable)?.tap()
+          if wait(queued, 10, "the message, queued before the app is left") {
+            XCUIDevice.shared.press(.home)
+            sleep(5)
+            app.activate()
+            sleep(2)
+            XCTAssertFalse(queued.exists, "the app was left and the message is still queued on the phone")
+            shot("viewer-queue-handed-over")
+          }
           // queued again, and typed into the agent once its turn is over
           prompt.typeText("Make the title bigger")
           app.buttons.matching(identifier: "send").allElementsBoundByIndex.last(where: \.isHittable)?.tap()
@@ -186,6 +197,7 @@ final class Walkthrough: XCTestCase {
       }
       app.navigationBars.buttons.element(boundBy: 0).tap()
       wait(said("You said: Make the title bigger"), 30, "the queued message, answered after the turn")
+      wait(said("You said: Use a log scale"), 5, "the message handed over when the app was left, answered after the turn")
       wait(said("The tagger is trained"), 5, "the turn that the message waited for")
       sleep(1)
       shot("queued-answered")
@@ -263,6 +275,47 @@ final class Walkthrough: XCTestCase {
       if XCTWaiter().wait(for: [gone], timeout: 20) != .completed { XCTFail("\(what) is still on the list") }
     }
     shot("swiped-away")
+  }
+
+  /// Back from an agent with the keyboard up, the list is where it was left: not pushed up by a keyboard that is going.
+  func testBackToList() throws {
+    app.launchArguments = ["-lock", "NO", "-kunaStill", "YES"]
+    if let file = ProcessInfo.processInfo.environment["KUNA_IMPORT"] { app.launchArguments += ["-kunaImport", file] }
+    app.launch()
+    let agent = app.buttons["agent-aaaa1111"]
+    wait(agent, 40, "the fixture's agent")
+    let was = agent.frame
+    for (mode, key) in [("terminal", "key-Keyboard"), ("conversation", "keyboard")] {
+      agent.tap()
+      if mode == "conversation" { app.buttons["open-terminal"].tap() }
+      if wait(app.buttons[key], 20, "the agent's \(mode)") {
+        app.buttons[key].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the keyboard over the \(mode)")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        sleep(2)
+        shot("back-from-\(mode)")
+        XCTAssertEqual(agent.frame.minY, was.minY, accuracy: 1, "the list moved, back from the \(mode) with the keyboard up")
+      }
+    }
+    // from the list's end, which gets shorter while the agent is looked at (two sessions go from their host)
+    for _ in 0..<4 { app.swipeUp() }
+    sleep(1)
+    let end = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Add a folder to start agents in'")).firstMatch
+    let endWas = end.frame
+    shot("list-end")
+    let home = ProcessInfo.processInfo.environment["KUNA_HOME"] ?? ""
+    let jobs = ["ffff6666", "ffff9999"]
+    app.buttons["agent-gggg7777"].tap()
+    if wait(app.buttons["key-Keyboard"], 20, "an agent's terminal, opened from the list's end") {
+      for job in jobs { try? FileManager.default.moveItem(atPath: "\(home)/.claude/jobs/\(job)", toPath: "\(home)/.aside-\(job)") }
+      sleep(6)
+      app.navigationBars.buttons.element(boundBy: 0).tap()
+      sleep(2)
+      shot("back-at-shorter-list")
+      XCTAssertFalse(app.buttons["agent-cc-ffff9999"].exists, "the session taken from its host is still listed")
+      XCTAssertEqual(end.frame.minY, endWas.minY, accuracy: 1, "back at the list, its end is not where it was left (behind the tab bar, or with nothing under it)")
+      for job in jobs { try? FileManager.default.moveItem(atPath: "\(home)/.aside-\(job)", toPath: "\(home)/.claude/jobs/\(job)") }
+    }
   }
 
   /// A terminal on screen leaves the app idle for XCUITest: every step there is quick.

@@ -49,7 +49,8 @@ final class OpenAgents {
   func keep(only keys: Set<String>) {
     let recent = Set(order.suffix(6))
     for (key, value) in open where !keys.contains(key) {
-      if recent.contains(key) {
+      // one with a message still queued is kept until that is typed
+      if recent.contains(key) || !value.session.queued.isEmpty {
         value.session.detach()
       } else {
         value.session.close()
@@ -57,6 +58,13 @@ final class OpenAgents {
       }
     }
     order.removeAll { open[$0] == nil }
+  }
+
+  /// The app is being left: queued messages are typed now (`AgentSession.handOver`). True when there were any.
+  func handOver() -> Bool {
+    let waiting = open.values.filter { !$0.session.queued.isEmpty }
+    for one in waiting { one.session.handOver() }
+    return !waiting.isEmpty
   }
 }
 
@@ -309,7 +317,7 @@ struct PromptBox: View {
         .accessibilityIdentifier("queued")
       }
       if !here.session.queued.isEmpty {
-        Text(here.session.queueProblem.map { "Not sent yet: \($0)" } ?? "Sent when its turn is over.").font(.caption2).foregroundStyle(here.session.queueProblem == nil ? look.faint : look.danger).padding(.horizontal, 6)
+        Text(here.session.queueProblem.map { "Not sent yet: \($0)" } ?? "Sent when its turn is over, or when you leave Kuna.").font(.caption2).foregroundStyle(here.session.queueProblem == nil ? look.faint : look.danger).padding(.horizontal, 6)
       }
       if let agent {
         StatusLine(agent: agent, here: here, terminal: terminal)

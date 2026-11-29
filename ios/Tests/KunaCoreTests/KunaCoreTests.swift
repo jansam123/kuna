@@ -276,8 +276,12 @@ private func freePort() throws -> Int {
     model.keepPlace("test", "~/work/plots", false)
     #expect(model.state.places == ["test": ["~/work"]])
 
-    // its own screen
-    try await session.attach()
+    // its own screen; the size its view gets while it is being opened is its size once it is open
+    let opening = Task { try await session.attach() }
+    while !session.attaching { await Task.yield() }
+    session.resize(cols: 51, rows: 17)
+    try await opening.value
+    try await until("the pane as wide as the terminal") { (try? sh("tmux -L \(server.socket) display-message -p -t kuna_\(agent.agentId) '#{pane_width}'"))?.trimmingCharacters(in: .whitespacesAndNewlines) == "51" }
     try await until("the terminal to draw") { String(decoding: session.drawnSoFar, as: UTF8.self).contains("hello from the phone") }
     session.write("typed in the terminal\r")
     try await until("the terminal's echo") { String(decoding: session.drawnSoFar, as: UTF8.self).contains("typed in the terminal") }

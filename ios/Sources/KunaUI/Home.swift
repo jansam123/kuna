@@ -36,6 +36,7 @@ struct HomeView: View {
       }
       .padding(.vertical, 8)
     }
+    .keepsEnd(covered: !path.isEmpty)
     .safeAreaInset(edge: .top, spacing: 0) {
       if style == .strip, model.tree.count > 1 {
         ProjectStrip(model: model, selected: Binding(get: { model.tree.contains { $0.id == stripProject } ? stripProject : model.tree.first?.id ?? "" }, set: { stripProject = $0 }))

@@ -201,7 +201,29 @@ struct CopyButton: View {
   }
 }
 
+/// A list under the tabs, while a screen opened from it covers it and for a moment after: that
+/// screen hides the tab bar, and as the list comes back it is first laid out without the bar,
+/// which moved a list left at its end down, its last rows behind the bar. With room under its
+/// end it stays where it was left.
+private struct KeepsEnd: ViewModifier {
+  let covered: Bool
+  @State private var room = false
+
+  func body(content: Content) -> some View {
+    content
+      .contentMargins(.bottom, room ? 100 : 0, for: .scrollContent)
+      .task(id: covered) {
+        if covered { return room = true }
+        // until the bar is back in the list's layout (the way back takes half a second)
+        try? await Task.sleep(for: .milliseconds(900))
+        if !Task.isCancelled { room = false }
+      }
+  }
+}
+
 extension View {
+  func keepsEnd(covered: Bool) -> some View { modifier(KeepsEnd(covered: covered)) }
+
   /// A viewer in place of the screen it was opened from, not over the whole app: the tabs stay
   /// within reach, and it is still open on coming back from another tab. It comes in from the
   /// right and goes back out there, as a screen opened in a list does (`animated`: or it is just there).

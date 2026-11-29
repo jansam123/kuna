@@ -41,6 +41,7 @@ struct PlacesView: View {
         }
       }
     }
+    .keepsEnd(covered: !path.isEmpty)
     .scrollContentBackground(.hidden)
     .background(look.ground)
     .navigationTitle("Folders")
