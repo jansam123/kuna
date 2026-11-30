@@ -9,7 +9,7 @@ import { Scrollback } from '@shared/scrollback'
 import { slashFromFiles, slashMatches } from '@shared/slash'
 import { parseJsonc } from '@shared/jsonc'
 import { diffLines, foldUnchanged, splitLines, type DiffRow } from '@shared/linediff'
-import { cleanTypedPath, pastePath } from '@shared/paths'
+import { cleanTypedPath, parentDir, pastePath } from '@shared/paths'
 import { emptyPhoneState, hostKeyVerdict, knownHostsName, makeExport, mergeImport, parseExport, parseJumpSpec, parseKnownHosts, parseSshG, type PhoneState } from '@shared/phone'
 import { gridRows, neighbor } from '@shared/layout'
 import { linkFiles, markdownBlocks } from '@shared/mdblocks'
@@ -328,6 +328,16 @@ describe('context fullness', () => {
 })
 
 describe('paths typed or pasted in the folder dialog', () => {
+  it('goes one folder up, through the home folder when it is known', () => {
+    expect(parentDir('/data/runs/')).toBe('/data')
+    expect(parentDir('/data')).toBe('/')
+    expect(parentDir('/')).toBeNull()
+    expect(parentDir('~/work/fit')).toBe('~/work')
+    expect(parentDir('~/work')).toBe('~')
+    expect(parentDir('~')).toBeNull()
+    expect(parentDir('~', '/home/me')).toBe('/home')
+    expect(parentDir('~/work', '/home/me/')).toBe('/home/me')
+  })
   it('collapses doubled slashes', () => {
     expect(cleanTypedPath('/project/exp//users///x/')).toBe('/project/exp/users/x/')
   })

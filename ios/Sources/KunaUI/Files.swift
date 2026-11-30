@@ -6,6 +6,8 @@ import SwiftUI
 /// viewer takes them (`kind` `file`: not a picture, PDF, Markdown file or page).
 struct FolderListing: Decodable {
   var more: Int?
+  /// the folder above, for "../"; nil at "/"
+  var up: String?
   var folders: [String]
   var files: [MediaItem]
 }
@@ -103,6 +105,17 @@ struct FolderScreen: View {
       if let problem { Text(problem).foregroundStyle(look.danger).listRowBackground(look.panel) }
       if let listing {
         if let more = listing.more { Text("\(more) entries: the first 3000 are shown.").font(.footnote).foregroundStyle(look.dim).listRowBackground(look.panel) }
+        if let up = listing.up {
+          Button { path.append(.files(host, up)) } label: {
+            HStack(spacing: 10) {
+              Image(systemName: "arrow.turn.left.up").foregroundStyle(look.dim).frame(width: 24)
+              Text("../").foregroundStyle(look.text)
+              Spacer(minLength: 4)
+            }
+          }
+          .listRowBackground(look.panel)
+          .accessibilityIdentifier("dir-up")
+        }
         if listing.folders.isEmpty, listing.files.isEmpty { Text("This folder is empty.").foregroundStyle(look.dim).listRowBackground(look.panel) }
         ForEach(listing.folders, id: \.self) { name in
           Button { path.append(.files(host, full == "/" ? "/\(name)" : "\(full)/\(name)")) } label: {

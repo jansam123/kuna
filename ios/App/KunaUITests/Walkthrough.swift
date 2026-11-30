@@ -837,6 +837,12 @@ final class Walkthrough: XCTestCase {
           app.buttons["viewer-done"].tap()
         }
         app.navigationBars.buttons.element(boundBy: 0).tap()
+        // "../": the folder above work, the home with its other folders
+        if wait(app.buttons["dir-up"], 10, "the ../ row") {
+          app.buttons["dir-up"].tap()
+          if wait(app.buttons["dir-tagger"], 20, "the folder above") { shot("folder-up") }
+          app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
       }
       app.navigationBars.buttons.element(boundBy: 0).tap()
     }

@@ -23,3 +23,15 @@ export function pastePath(field: string, pasted: string, selStart: number, selEn
   const value = cleanTypedPath(field.slice(0, selStart) + p + field.slice(selEnd))
   return { value, caret: Math.min(value.length, selStart + p.length) }
 }
+
+/**
+ * The folder above a folder, for the "../" of the file browser: "~" is `home`
+ * when that is known. null at "/", or at "~" when home is not known.
+ */
+export function parentDir(path: string, home?: string): string | null {
+  let p = path.replace(/\/+$/, '') || '/'
+  if (home && (p === '~' || p.startsWith('~/'))) p = home.replace(/\/+$/, '') + p.slice(1)
+  const cut = p.lastIndexOf('/')
+  if (p === '/' || cut < 0) return null
+  return cut === 0 ? '/' : p.slice(0, cut)
+}

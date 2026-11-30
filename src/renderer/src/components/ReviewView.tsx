@@ -22,6 +22,7 @@ import {
   type ReviewComment,
   type TreeDir
 } from '@shared/git'
+import { parentDir } from '@shared/paths'
 import type { ReviewMemo } from '@shared/types'
 import type { VscodeLook } from '@shared/vscode'
 import { discardTyped, leaveScroll, sendEsc } from '../actions'
@@ -31,7 +32,7 @@ import { DiffPane, type Draft, type PaneApi, type Shown } from '../review/DiffPa
 import { FileIcon, vscodeLook } from '../review/look'
 import { loadEditor, type EditorEnv } from '../review/monaco'
 import { RefOption, refOptions, RefPicker } from '../review/RefPicker'
-import { get, updateSettings, useKuna } from '../store'
+import { get, set, updateSettings, useKuna } from '../store'
 import { copyTerminalSelection, terminalEntry, writeToAgent } from '../terminals'
 import '../review/review.css'
 import { AgentChat } from './MediaViewer'
@@ -64,6 +65,8 @@ type Row =
   | { type: 'file'; id: string; entry: Entry; name: string; depth: number; dir?: string }
   | { type: 'group'; id: string; label: string; count: number }
   | { type: 'commit'; id: string; commit: GitCommit }
+  /** "../" atop the Folder tab: the folder above, browsed in its place */
+  | { type: 'up'; id: string; path: string }
   /** a line in the Folder tab: reading a folder, its error, entries not shown */
   | { type: 'note'; id: string; text: string; depth: number }
 
@@ -553,6 +556,7 @@ export function ReviewView({ host, dir: folder, agentKey, browse }: { host: stri
   const [folderGen, setFolderGen] = useState(0)
   const readIn = useRef(new Map<string, number>())
   const folderName = folder.split('/').filter(Boolean).pop() ?? folder
+  const up = parentDir(folder, useKuna((s) => s.hosts[host]?.home))
   const absOf = useCallback((rel: string): string => (rel ? `${folder.replace(/\/+$/, '')}/${rel}` : folder), [folder])
   useEffect(() => {
     if (tab !== 'folder') return
@@ -676,7 +680,7 @@ export function ReviewView({ host, dir: folder, agentKey, browse }: { host: stri
           for (const [rel, l] of listing) if (!('error' in l)) for (const en of l.entries) if (!en.dir) all.push(folderEntry(rel ? `${rel}/${en.name}` : en.name))
           return flat(all)
         }
-        const out: Row[] = []
+        const out: Row[] = up ? [{ type: 'up', id: 'up', path: up }] : []
         const walk = (rel: string, depth: number): void => {
           const l = listing.get(rel)
           if (!l) return void out.push({ type: 'note', id: `n:${rel}`, text: 'Reading…', depth })
@@ -696,7 +700,7 @@ export function ReviewView({ host, dir: folder, agentKey, browse }: { host: stri
         return out
       }
     }
-  }, [tab, q, filter, changeEntries, fileEntries, groups, compare, closedDirs, openDirs, listing, openFolder, folderEntry])
+  }, [tab, q, filter, changeEntries, fileEntries, groups, compare, closedDirs, openDirs, listing, openFolder, folderEntry, up])
 
   // the row the cursor is on: kept, else the first file
   const selectable = rows.filter((r) => r.type !== 'group' && r.type !== 'note')
@@ -836,6 +840,7 @@ export function ReviewView({ host, dir: folder, agentKey, browse }: { host: stri
   const activate = (r: Row | undefined): void => {
     if (!r) return
     if (r.type === 'dir') toggleDir(r.path)
+    else if (r.type === 'up') set({ overlay: { kind: 'review', host, dir: r.path, key: agentKey, browse: true } })
     else if (r.type === 'commit') viewCommit(r.commit)
     else if (r.type === 'file') pane.current?.focus()
   }
@@ -1431,6 +1436,21 @@ export function ReviewView({ host, dir: folder, agentKey, browse }: { host: stri
                     <span className="rv-sha">{r.commit.short}</span>
                     <span className="rv-name">{r.commit.subject}</span>
                     <span className="rv-age">{ago(r.commit.time)}</span>
+                  </button>
+                )
+              if (r.type === 'up')
+                return (
+                  <button
+                    key={r.id}
+                    className={`rv-row rv-dir ${on ? 'on' : ''}`}
+                    style={{ paddingLeft: 8 }}
+                    title={r.path}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => activate(r)}
+                  >
+                    <span className="rv-twist" />
+                    <FileIcon look={look} path=".." folder />
+                    <span className="rv-name">../</span>
                   </button>
                 )
               const pad = { paddingLeft: 8 + r.depth * 12 }

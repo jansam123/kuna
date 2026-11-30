@@ -25,6 +25,7 @@ import {
 } from '@shared/git'
 import { linkFiles, markdownBlocks } from '@shared/mdblocks'
 import { MEDIA_GROUPS, PAGE_CSP, figureClass, fileGroups, mediaKind, mediaPlace, mimeFor, pageFile as pageFileOf, resolveAgainst, viewerOrder, type FigureClass } from '@shared/media'
+import { parentDir } from '@shared/paths'
 import { emptyPhoneState, hostKeyVerdict, knownHostsName, mergeImport, parseExport, type PhoneHost, type PhoneState } from '@shared/phone'
 import { Scrollback, type BackPalette } from '@shared/scrollback'
 import { texToText } from '@shared/tex'
@@ -261,13 +262,14 @@ export function gitCompare(text: string, base: string, head: string): string {
 export const gitFiles = (text: string): string => JSON.stringify([...new Set(text.split('\0').filter((p) => p && !p.endsWith('/')))].slice(0, 20000))
 /**
  * `kuna lsdir` → a folder's folders, and its files as the viewer takes them:
- * `kind` is what the viewer shows it as, `file` for anything it shows as text.
+ * `kind` is what the viewer shows it as, `file` for anything it shows as text;
+ * `up`: the folder above, null at "/".
  */
 export function folder(text: string, dir: string): string {
   const l = parseDirListing(text)
   const at = dir.replace(/\/+$/, '')
   const files = l.entries.filter((e) => !e.dir).map((e) => ({ path: `${at}/${e.name}`, mtime: e.mtime, size: e.size, kind: mediaKind(`${at}/${e.name}`) ?? 'file' }))
-  return JSON.stringify({ more: l.more ?? null, folders: l.entries.filter((e) => e.dir).map((e) => e.name), files })
+  return JSON.stringify({ more: l.more ?? null, up: parentDir(at), folders: l.entries.filter((e) => e.dir).map((e) => e.name), files })
 }
 export const gitValidRef = (ref: string): boolean => validRef(ref)
 export const reviewMessage = (comments: string): string => reviewText(JSON.parse(comments) as ReviewComment[])
