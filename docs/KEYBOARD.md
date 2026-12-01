@@ -171,7 +171,7 @@ Click selects; a click on a project or folder rolls it out or in, its ⋯ button
 | a block of one colour | a project: its icon and header in its colour, an edge of that colour down its folders and agents, which sit on a faint tint of it. The header stays at the top while you scroll inside the project |
 | numbers on a project's row | its agents, rolled in or not: amber waiting for you, blue working, red failed; the number in the project's colour is how many run in all |
 | host after a project's name | where it runs. This Mac is named only while something is wrong with it |
-| blue dot | working: mid-turn. The right column says what on ("running", "editing", "subagent") |
+| blue dot | working: mid-turn, with a beat while a Kuna window is in front (it rests behind other apps, so nothing is redrawn for it). The right column says what on ("running", "editing", "subagent") |
 | hollow blue dot | between turns with work of its own: a scheduled check ("next 12:05") or jobs running ("2 jobs") |
 | amber dot | needs you: a permission prompt or a question, shown in amber under the row. Open it and press the number of your answer |
 | grey dot | idle, waiting for the next instruction |

@@ -121,6 +121,11 @@ export function App(): React.JSX.Element {
   // zen mode shows while an agent's pane has the keyboard; in the sidebar the layout is back
   const zen = useKuna((s) => s.zen && s.zone === 'pane' && s.tabs.length > 0)
   const noTabs = useKuna((s) => !s.tabs.length)
+  // no Kuna window in front: the pulsing dots rest (styles.css, `.away`)
+  const away = useKuna((s) => !s.windows.anyFocused)
+  useEffect(() => {
+    document.documentElement.classList.toggle('away', away)
+  }, [away])
   useEffect(() => {
     // the last pane closed: zen mode is over, not waiting for the next agent
     if (noTabs && get().zen) set({ zen: false })

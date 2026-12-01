@@ -723,8 +723,18 @@ button.mini {
   background: var(--idle);
 }
 .dot-working {
+  position: relative;
   background: var(--working);
-  box-shadow: 0 0 0 0 var(--working);
+}
+/* the beat is a ring that grows and fades: transform and opacity only, which the
+   compositor draws without repainting (an animated box-shadow repaints every frame) */
+.dot-working::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--working);
+  pointer-events: none;
   animation: beat 1.6s ease-out infinite;
 }
 .dot-waiting {
@@ -764,13 +774,14 @@ button.mini {
 
 @keyframes beat {
   0% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--working) 70%, transparent);
+    transform: scale(1);
+    opacity: 0.7;
   }
-  70% {
-    box-shadow: 0 0 0 5px transparent;
-  }
+  70%,
   100% {
-    box-shadow: 0 0 0 0 transparent;
+    /* 8 px dot, 5 px ring around it */
+    transform: scale(2.25);
+    opacity: 0;
   }
 }
 @keyframes breathe {
@@ -784,13 +795,21 @@ button.mini {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .dot-working,
+  .dot-working::after,
   .dot-background,
   .chev,
   .host-connecting i,
   .host-installing i {
     animation: none;
   }
+}
+/* no Kuna window in front: nothing pulses, so the screen is not redrawn for it 120 times a second */
+.away .dot-working::after,
+.away .dot-background,
+.away .host-connecting i,
+.away .host-installing i,
+.away .rv-refresh-icon {
+  animation: none;
 }
 
 /* ------------------------------------------------------------- prompt -- */
