@@ -27,6 +27,7 @@ import type { ReviewMemo } from '@shared/types'
 import type { VscodeLook } from '@shared/vscode'
 import { discardTyped, leaveScroll, sendEsc } from '../actions'
 import { ago } from '../format'
+import { loadMarkdownImages, renderDiagrams, renderMarkdown } from '../markdown'
 import { isPrintable, panelOnScreen, typeToAgent } from '../keys'
 import { DiffPane, type Draft, type PaneApi, type Shown } from '../review/DiffPane'
 import { FileIcon, vscodeLook } from '../review/look'
@@ -225,6 +226,9 @@ export function ReviewView({ host, dir: folder, agentKey, browse }: { host: stri
   const [filter, setFilter] = useState('')
   const [picker, setPicker] = useState<'base' | 'head' | 'repo' | null>(null)
   const [shown, setShown] = useState<Shown | null>(null)
+  /** a Markdown file shown as a page instead of its text (⌘U), for every one until switched back */
+  const [mdRendered, setMdRendered] = useState(false)
+  const mdRoot = useRef<HTMLElement | null>(null)
   const [tick, setTick] = useState(0)
   /** readings of the repository in flight, and when the last one came */
   const [reading, setReading] = useState(0)
@@ -707,6 +711,31 @@ export function ReviewView({ host, dir: folder, agentKey, browse }: { host: stri
   const curId = cursor[tab]
   const current = selectable.find((r) => r.id === curId) ?? selectable.find((r) => r.type === 'file') ?? selectable[0]
   const currentEntry = current?.type === 'file' ? current.entry : null
+  // a Markdown file on its own (not a diff), with where it is on disk for its pictures
+  const mdPath =
+    currentEntry && shown?.key.endsWith(`|${currentEntry.id}`) && shown.mode === 'file' && typeof shown.right === 'string' && /\.(md|markdown)$/i.test(shown.path)
+      ? (currentEntry.abs ?? `${dir}/${currentEntry.path}`)
+      : null
+  const mdHtml = useMemo(() => (mdPath && mdRendered && typeof shown?.right === 'string' ? renderMarkdown(shown.right) : null), [mdPath, mdRendered, shown])
+
+  // the pictures and diagrams of a rendered Markdown file, once it is on screen
+  useEffect(() => {
+    const root = mdRoot.current
+    if (mdHtml == null || !mdPath || !root) return
+    let live = true
+    const urls: string[] = []
+    const keep = (u: string[]): void => {
+      if (live) urls.push(...u)
+      else u.forEach((x) => URL.revokeObjectURL(x))
+    }
+    // shortcut: pictures come from the disk even for a file shown at an older commit
+    void loadMarkdownImages(root, host, mdPath, () => live).then(keep)
+    void renderDiagrams(root, () => live).then(keep)
+    return () => {
+      live = false
+      urls.forEach((x) => URL.revokeObjectURL(x))
+    }
+  }, [mdHtml, mdPath, host])
 
   // which tab to open on: the branch's changes, else what is uncommitted, else the files
   // left on a list last time: that one, not a guess
@@ -962,6 +991,10 @@ export function ReviewView({ host, dir: folder, agentKey, browse }: { host: stri
     const k = ev.key.toLowerCase()
     if (k === 'enter') {
       sendReview()
+      return true
+    }
+    if (k === 'u' && mdPath) {
+      setMdRendered((r) => !r)
       return true
     }
     // nothing to compare while browsing files
@@ -1267,8 +1300,8 @@ export function ReviewView({ host, dir: folder, agentKey, browse }: { host: stri
       : draft
         ? '⌘↵ add the comment · Esc Esc discard'
         : browse
-          ? `↑↓ files · → ← open, close a folder · Enter into the file · ⌘F find in it · ⌘P go to file · C comment${comments.length ? ` · ⌘↵ send (${comments.length})` : ''} · Esc close`
-          : `↑↓ files · → into the diff · C comment · N next change · ⌘↵ send review${comments.length ? ` (${comments.length})` : ''} · ⌘B base · ⌘P find · ⌘U ${sideBySide ? 'inline' : 'side by side'} · Esc close`
+          ? `↑↓ files · → ← open, close a folder · Enter into the file · ⌘F find in it · ⌘P go to file · C comment${mdPath ? ` · ⌘U ${mdRendered ? 'source' : 'rendered'}` : ''}${comments.length ? ` · ⌘↵ send (${comments.length})` : ''} · Esc close`
+          : `↑↓ files · → into the diff · C comment · N next change · ⌘↵ send review${comments.length ? ` (${comments.length})` : ''} · ⌘B base · ⌘P find · ⌘U ${mdPath ? (mdRendered ? 'source' : 'rendered') : sideBySide ? 'inline' : 'side by side'} · Esc close`
 
   return (
     <div className="media-overlay rv" style={{ '--rv-list': `${listW}px`, '--side-w': `${chatW}px` } as React.CSSProperties}>
@@ -1538,7 +1571,7 @@ export function ReviewView({ host, dir: folder, agentKey, browse }: { host: stri
           onDoubleClick={() => updateSettings({ reviewListWidth: undefined })}
           title="Drag to resize · double-click to reset"
         />
-        <section className="rv-main">
+        <section className={`rv-main ${mdHtml != null ? 'md-rendered' : ''}`}>
           {shown && (
             <div className="rv-file-head">
               <FileIcon look={look} path={shown.path} />
@@ -1560,6 +1593,11 @@ export function ReviewView({ host, dir: folder, agentKey, browse }: { host: stri
               )}
               <span className="ph-spacer" />
               {shown.loading && <span className="dim">loading…</span>}
+              {mdPath && (
+                <button className="media-save" onMouseDown={(e) => e.preventDefault()} onClick={() => setMdRendered((r) => !r)} title="Switch between the Markdown source and the rendered page (⌘U)">
+                  {mdRendered ? 'Source' : 'Rendered'}
+                </button>
+              )}
             </div>
           )}
           {env && look ? (
@@ -1578,6 +1616,11 @@ export function ReviewView({ host, dir: folder, agentKey, browse }: { host: stri
             />
           ) : (
             <div className="rv-msg">{envError ?? 'Loading the editor…'}</div>
+          )}
+          {mdHtml != null && (
+            <div className="rv-md">
+              <article className="md media-md" ref={mdRoot} tabIndex={-1} dangerouslySetInnerHTML={{ __html: mdHtml }} />
+            </div>
           )}
         </section>
         {agentKey && (

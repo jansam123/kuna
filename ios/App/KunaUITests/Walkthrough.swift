@@ -822,6 +822,17 @@ final class Walkthrough: XCTestCase {
           shot("folder-edited")
         }
         app.buttons["viewer-done"].tap()
+        // a Markdown file: rendered, then as its text, then rendered again
+        if wait(app.buttons["file-notes.md"], 10, "the Markdown file") {
+          app.buttons["file-notes.md"].tap()
+          sleep(4)
+          shot("folder-md")
+          app.buttons["viewer-md-source"].tap()
+          sleep(3)
+          shot("folder-md-source")
+          app.buttons["viewer-md-source"].tap()
+          app.buttons["viewer-done"].tap()
+        }
         // kept on the Folders tab
         app.buttons["keep-place"].tap()
         app.buttons["dir-plots"].tap()

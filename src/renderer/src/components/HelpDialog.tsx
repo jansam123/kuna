@@ -57,7 +57,7 @@ const SECTIONS: { title: string; keys: [string, string][] }[] = [
       ['⌘P', 'in the preview: the file’s path, into your message'],
       ['PgUp PgDn', 'scroll the agent’s conversation a page, as the wheel does'],
       ['⌘O · ⌘S', 'in the preview: open in Preview · save to Downloads'],
-      ['⌘U', 'in the preview: a Markdown file as source or rendered'],
+      ['⌘U', 'in the preview and the files: a Markdown file as source or rendered'],
       ['⌥ drag', 'select text in an agent; copied when you let go, ⌘C too'],
       ['⇧⌘E', "browse the files of the agent's folder (or of the selected folder), coloured as in VS Code"],
       ['⌘K', 'browse skills, agents, commands and CLAUDE.md'],

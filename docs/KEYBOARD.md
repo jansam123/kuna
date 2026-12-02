@@ -99,7 +99,7 @@ A single **Esc** goes to the agent, on a pane or while typing, as in a terminal:
 | ⌘R | read the list and the files again (reloads a page) |
 | Space or Esc | close; the agent's terminal goes back to its pane. The files side by side come back the next time, until Kuna quits |
 | ⌘G | review the agent's changes, as a pull request would show them (below) |
-| ⇧⌘E | browse the files of the agent's folder, or of the folder selected in the sidebar (no agent needed; the **files** button on a folder's row does the same): the review view with only its Folder list, so the same tree, editor, colours and keys as below, and no git is asked of the host. **../** atop the Folder list browses the folder above in its place. Text files are coloured by VS Code's own grammars in your VS Code theme, images are shown, and C comments on lines for the agent |
+| ⇧⌘E | browse the files of the agent's folder, or of the folder selected in the sidebar (no agent needed; the **files** button on a folder's row does the same): the review view with only its Folder list, so the same tree, editor, colours and keys as below, and no git is asked of the host. **../** atop the Folder list browses the folder above in its place. A Markdown file shows as text in the editor; **⌘U** (or the **Rendered** button in its header) shows it as a page, with its pictures, math and diagrams, and back. Text files are coloured by VS Code's own grammars in your VS Code theme, images are shown, and C comments on lines for the agent |
 | ⌘K | browse `.claude`: skills, agents, commands, `CLAUDE.md`, settings (Tab switches host) |
 | ⌘, | settings: colour scheme, fonts, the project strip, the details panel, text sizes, how diffs are shown, notifications. ↑ ↓ pick a setting, ← → change it (on the colour scheme: the previous or next one, applied at once); Enter or Esc closes |
 | ⌘+ / ⌘− | agent font size (starts from your iTerm2 profile's) |
@@ -134,7 +134,7 @@ The left side has five lists:
 | ⌘Enter | anywhere else | send the review: every comment, with its file, lines and the code it is about, to the agent as one message (no agent: copied to the clipboard). ⇧⌘C copies it |
 | ⌘O | anywhere | another repository in the agent's folder (when there are several) |
 | ⌘J | anywhere | to the agent's terminal and back to the files; a stopped session comes back here first |
-| ⌘U | anywhere | side by side or inline |
+| ⌘U | anywhere | side by side or inline; on a Markdown file shown on its own, its text or the rendered page |
 | ⌘R | anywhere | read everything again, as the **↻ Refresh** button does. The view also does by itself: whenever the agent does something (a tool call, a reply, its status changes; at most every 6 s while it works, right away when a turn ends) and when Kuna comes back to the front. What is on screen stays while it reads, the open file keeps its place, a comment being written stays |
 | Esc | diff · agent | back to the file list |
 | Esc · ⌘W | file list | close (comments not sent yet are kept for next time). A comment half written, on this file or another, is brought back first; Esc Esc closes anyway |

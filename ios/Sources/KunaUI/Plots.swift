@@ -333,6 +333,8 @@ struct ViewerScreen: View {
   /// the bar at the top: a tap on the file hides it and brings it back, scrolling hides it, and
   /// on its side the file has the whole screen
   @State private var bar = true
+  /// Markdown as it is written rather than as a page, for every file until switched back
+  @State private var mdSource = false
   @Environment(\.verticalSizeClass) private var height
 
   init(model: AppModel, store: MediaStore, host: String, items: [MediaItem], start: MediaItem, agent: OpenAgents.Open? = nil, close: @escaping () -> Void) {
@@ -355,7 +357,7 @@ struct ViewerScreen: View {
       } else {
         TabView(selection: $current) {
           ForEach(items) { item in
-            MediaPage(model: model, store: store, host: host, item: item, front: item.id == current) { shared = $0 }.tag(item.id)
+            MediaPage(model: model, store: store, host: host, item: item, front: item.id == current, source: mdSource) { shared = $0 }.tag(item.id)
           }
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
@@ -398,6 +400,10 @@ struct ViewerScreen: View {
           Button("Keyboard", systemImage: "keyboard") { area.toggleKeyboard() }.labelStyle(.iconOnly).accessibilityIdentifier("edit-keyboard")
           if busy { ProgressView() } else { Button("Save") { save(item) }.fontWeight(.semibold).accessibilityIdentifier("edit-save") }
         } else {
+          if item.kind == "md" {
+            Button(mdSource ? "Rendered" : "Source", systemImage: mdSource ? "doc.richtext" : "chevron.left.forwardslash.chevron.right") { mdSource.toggle() }
+              .labelStyle(.iconOnly).accessibilityIdentifier("viewer-md-source")
+          }
           if ["file", "md", "html", "svg"].contains(item.kind) {
             Button("Edit", systemImage: "pencil") { edit(item) }.labelStyle(.iconOnly).disabled(busy).accessibilityIdentifier("viewer-edit")
           }
@@ -517,6 +523,8 @@ private struct MediaPage: View {
   let item: MediaItem
   /// the page in view (its neighbours are made too, but only this one fetches)
   let front: Bool
+  /// a Markdown file as its text
+  var source = false
   let share: (URL?) -> Void
   @Environment(\.look) private var look
   @State private var data: Data?
@@ -584,7 +592,12 @@ private struct MediaPage: View {
     switch item.kind {
     case "pdf":
       if let pdf { PDFPane(document: pdf, ground: UIColor(look.ground)) } else { Text("This PDF could not be opened.").foregroundStyle(look.dim) }
-    case "md": WebPane(model: model, host: host, dir: dir, content: .markdown(String(decoding: data, as: UTF8.self)))
+    case "md":
+      if source {
+        WebPane(model: model, host: host, dir: dir, content: .code(path: item.path, text: String(decoding: data, as: UTF8.self))).id("source")
+      } else {
+        WebPane(model: model, host: host, dir: dir, content: .markdown(String(decoding: data, as: UTF8.self))).id("rendered")
+      }
     case "svg": WebPane(model: model, host: host, dir: dir, content: .svg(data))
     case "html": WebPane(model: model, host: host, dir: dir, content: .page(item.name))
     case "file":

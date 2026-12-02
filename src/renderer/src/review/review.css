@@ -615,3 +615,20 @@
 .rv-chat {
   border-left: 1px solid var(--line);
 }
+
+/* a Markdown file as a page (⌘U), in the editor's place */
+.rv-main.md-rendered .rv-editor {
+  display: none;
+}
+.rv-md {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 24px;
+}
+.rv-md .md.media-md {
+  width: auto;
+  max-width: 960px;
+  margin: 0 auto;
+  outline: none;
+}
