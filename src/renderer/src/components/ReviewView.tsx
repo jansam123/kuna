@@ -1161,6 +1161,15 @@ export function ReviewView({ host, dir: folder, agentKey, browse }: { host: stri
       if (isPrintable(ev)) return true
       return 'pass'
     }
+    // a rendered Markdown page: ⌘C, ⌘A and the arrows do what they do on any page
+    if (el && mdRoot.current?.contains(el)) {
+      if (viewKey(ev)) return true
+      if (ev.key === 'Escape') {
+        focusList()
+        return true
+      }
+      return 'pass'
+    }
     // the file list
     if (viewKey(ev)) return true
     if (ev.metaKey && ev.key.toLowerCase() === 'c' && currentEntry) {
