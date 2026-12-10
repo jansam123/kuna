@@ -77,6 +77,7 @@ Agents start through your login shell (`$SHELL -lic '<command>'`), so they see t
 | Symptom | What to do |
 | --- | --- |
 | Project row says **Sign in** | Click it, answer the prompts. If it keeps coming back, check that `ssh <host> true` works in a terminal without questions after the first login. |
+| Stays on connecting, or “Connection timed out during banner exchange”, while `ssh <host>` in a terminal works | The login node is slow to let anyone in (watch how long your terminal's login takes). Kuna waits up to two minutes for the first login, then tries again after 10 s, 20 s, 40 s… up to 3 minutes; **Retry** tries at once. |
 | “tmux was not found on host” | Install tmux there (package manager, `conda install tmux`, or a static build in `~/bin`), then **Retry**. Kuna looks for it via your login shell. |
 | Agent exits immediately | Open its pane: the last lines show the error (often `claude: command not found`). Set the full path in the project's agent command, e.g. `~/.local/bin/claude`. |
 | Status stuck on idle while it works | Kuna reads Claude's spinner line and its hook events. For other agent CLIs only screen activity is available. |

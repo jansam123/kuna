@@ -101,12 +101,13 @@ export class Host extends EventEmitter {
   /** Run `kuna <args>` on the host (queued: at most two at a time per host). */
   async exec(args: string[], opts: ExecOptions = {}): Promise<ExecResult> {
     // the helper stops long read-only work itself a little before we give up on it
-    const argv = ['within', String(Math.max(1, Math.floor((opts.timeoutMs ?? 30_000) / 1000) - 2)), ...args]
+    const secs = Math.floor((opts.timeoutMs ?? 30_000) / 1000)
+    const argv = ['within', String(Math.max(1, secs - 2)), ...args]
     if (this.local) return run('sh', [LOCAL_KUNA, ...argv], { ...opts, group: true })
     if (this.running >= MAX_PARALLEL_EXEC) await new Promise<void>((go) => this.queue.push(go))
     this.running++
     try {
-      return await run('ssh', ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20', ...this.sshArgs(), '--', this.id, ['sh', REMOTE_KUNA, ...argv].map(shq).join(' ')], opts)
+      return await run('ssh', ['-o', 'BatchMode=yes', '-o', `ConnectTimeout=${Math.max(20, secs - 10)}`, ...this.sshArgs(), '--', this.id, ['sh', REMOTE_KUNA, ...argv].map(shq).join(' ')], opts)
     } finally {
       this.running--
       this.queue.shift()?.()
@@ -148,7 +149,8 @@ export class Host extends EventEmitter {
     this.setState({ status: 'connecting', error: undefined, synced: false })
     if (!this.local) mkdirSync(SSH_DIR, { recursive: true, mode: 0o700 })
 
-    const ver = await this.exec(['version'], { timeoutMs: 30_000 })
+    // a busy login node can take minutes to let anyone in: wait as a terminal would, since each attempt given up still costs it a login
+    const ver = await this.exec(['version'], { timeoutMs: 120_000 })
     if (this.disposed) return
     // 255 is ssh's own failure; anything else means the helper is missing or stale
     if (!this.local && ver.code === 255) return this.fail(ver.stderr)
