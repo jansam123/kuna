@@ -68,6 +68,7 @@ const api: KunaApi = {
     fetch: (host, path, stamp) => ipcRenderer.invoke(IPC.mediaFetch, host, path, stamp),
     openExternal: (host, path, stamp) => ipcRenderer.invoke(IPC.mediaOpen, host, path, stamp),
     save: (host, path, stamp) => ipcRenderer.invoke(IPC.mediaSave, host, path, stamp),
+    download: (host, path) => ipcRenderer.invoke(IPC.mediaDownload, host, path),
     range: (host, path, stamp, begin, end) => ipcRenderer.invoke(IPC.mediaRange, host, path, stamp, begin, end),
     drag: (host, path, stamp) => ipcRenderer.invoke(IPC.mediaDrag, host, path, stamp),
     copy: (host, path, stamp, page) => ipcRenderer.invoke(IPC.mediaCopy, host, path, stamp, page),

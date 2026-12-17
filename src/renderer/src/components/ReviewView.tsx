@@ -716,6 +716,19 @@ export function ReviewView({ host, dir: folder, agentKey, browse }: { host: stri
     currentEntry && shown?.key.endsWith(`|${currentEntry.id}`) && shown.mode === 'file' && typeof shown.right === 'string' && /\.(md|markdown)$/i.test(shown.path)
       ? (currentEntry.abs ?? `${dir}/${currentEntry.path}`)
       : null
+  // the file as it is on disk (the Folder tab's, or a change not committed yet): what ⌘S downloads
+  const diskPath = currentEntry ? (currentEntry.abs ?? (currentEntry.right.kind === 'worktree' ? `${dir}/${currentEntry.right.path}` : null)) : null
+  const [downloading, setDownloading] = useState(0)
+  const download = (): void => {
+    if (!diskPath) return setNote(currentEntry ? 'Only a file as it is on disk downloads, not one at a commit' : 'No file to download')
+    const name = diskPath.split('/').pop()
+    setNote(`Downloading ${name}…`)
+    setDownloading((n) => n + 1)
+    void window.kuna.media
+      .download(host, diskPath)
+      .then((res) => setNote('error' in res ? res.error : `Saved to Downloads as ${res.file.split('/').pop()}`))
+      .finally(() => setDownloading((n) => n - 1))
+  }
   const mdHtml = useMemo(() => (mdPath && mdRendered && typeof shown?.right === 'string' ? renderMarkdown(shown.right) : null), [mdPath, mdRendered, shown])
 
   // the pictures and diagrams of a rendered Markdown file, once it is on screen
@@ -995,6 +1008,10 @@ export function ReviewView({ host, dir: folder, agentKey, browse }: { host: stri
     }
     if (k === 'u' && mdPath) {
       setMdRendered((r) => !r)
+      return true
+    }
+    if (k === 's' && !ev.shiftKey) {
+      download()
       return true
     }
     // nothing to compare while browsing files
@@ -1309,7 +1326,7 @@ export function ReviewView({ host, dir: folder, agentKey, browse }: { host: stri
       : draft
         ? '⌘↵ add the comment · Esc Esc discard'
         : browse
-          ? `↑↓ files · → ← open, close a folder · Enter into the file · ⌘F find in it · ⌘P go to file · C comment${mdPath ? ` · ⌘U ${mdRendered ? 'source' : 'rendered'}` : ''}${comments.length ? ` · ⌘↵ send (${comments.length})` : ''} · Esc close`
+          ? `↑↓ files · → ← open, close a folder · Enter into the file · ⌘F find in it · ⌘P go to file · C comment${mdPath ? ` · ⌘U ${mdRendered ? 'source' : 'rendered'}` : ''}${diskPath ? ' · ⌘S download' : ''}${comments.length ? ` · ⌘↵ send (${comments.length})` : ''} · Esc close`
           : `↑↓ files · → into the diff · C comment · N next change · ⌘↵ send review${comments.length ? ` (${comments.length})` : ''} · ⌘B base · ⌘P find · ⌘U ${mdPath ? (mdRendered ? 'source' : 'rendered') : sideBySide ? 'inline' : 'side by side'} · Esc close`
 
   return (
@@ -1602,6 +1619,11 @@ export function ReviewView({ host, dir: folder, agentKey, browse }: { host: stri
               )}
               <span className="ph-spacer" />
               {shown.loading && <span className="dim">loading…</span>}
+              {diskPath && (
+                <button className={`media-save ${downloading ? 'busy' : ''}`} onMouseDown={(e) => e.preventDefault()} onClick={download} title="Save a copy in your Downloads folder, any size (⌘S)">
+                  {downloading ? 'Downloading…' : 'Download'}
+                </button>
+              )}
               {mdPath && (
                 <button className="media-save" onMouseDown={(e) => e.preventDefault()} onClick={() => setMdRendered((r) => !r)} title="Switch between the Markdown source and the rendered page (⌘U)">
                   {mdRendered ? 'Source' : 'Rendered'}

@@ -5,7 +5,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { LOCAL_HOST, type AgentRuntime, type HostId, type HostState, type PlanUsage } from '@shared/types'
 import { frameToAgents, onLocalClock, parseFrame, type WatchFrame } from '@shared/watch'
-import { looksLikeAuthError, run, shq, type ExecOptions, type ExecResult } from './exec'
+import { b64, looksLikeAuthError, run, shq, type ExecOptions, type ExecResult } from './exec'
 import { KUNA_SCRIPT, KUNA_VERSION } from './script'
 
 const LOCAL_KUNA = join(homedir(), '.kuna', 'bin', 'kuna')
@@ -128,6 +128,16 @@ export class Host extends EventEmitter {
       file: 'ssh',
       args: ['-tt', '-o', 'ConnectTimeout=20', ...sshOptions(this.openPanes++ < PANES_ON_CONTROL ? 'c' : 'a'), '--', this.id, `sh ${REMOTE_KUNA} ${verb} ${shq(id)}`]
     }
+  }
+
+  /**
+   * `kuna cat`, streamed, for a download of any size: on an ssh connection of
+   * its own ('d'), so a long copy keeps no command or pane waiting, and adds
+   * no session to the connection that is full with them.
+   */
+  catStream(path: string): ChildProcessWithoutNullStreams {
+    if (this.local) return spawn('sh', [LOCAL_KUNA, 'cat', b64(path)])
+    return spawn('ssh', ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20', ...sshOptions('d'), '--', this.id, `sh ${REMOTE_KUNA} cat ${shq(b64(path))}`])
   }
 
   /** Command line for a sign-in terminal (password / OTP / Kerberos prompts). */

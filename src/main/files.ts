@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { existsSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { createWriteStream, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, extname, join } from 'node:path'
+import { pipeline } from 'node:stream/promises'
 import { app, clipboard, ClipboardItem, shell, type WebContents } from 'electron'
 import { mediaKind, mimeFor, pageFile, resolveAgainst, viewerOrder, PAGE_CSP } from '@shared/media'
 import { LOCAL_HOST, type ClaudeFileEntry, type HostId, type MediaItem, type MediaPage } from '@shared/types'
@@ -232,11 +233,7 @@ export class MediaService {
   async save(hostId: HostId, path: string, stamp = ''): Promise<{ file: string } | { error: string }> {
     const res = await this.fetch(hostId, path, stamp)
     if ('error' in res) return res
-    const dir = app.getPath('downloads')
-    const ext = extname(basename(path))
-    const stem = basename(path, ext)
-    let file = join(dir, `${stem}${ext}`)
-    for (let n = 1; existsSync(file); n++) file = join(dir, `${stem} (${n})${ext}`)
+    const file = downloadsName(path)
     try {
       writeFileSync(file, res.data, { flag: 'wx' })
     } catch (err) {
@@ -244,6 +241,50 @@ export class MediaService {
     }
     return { file }
   }
+
+  /**
+   * Any file, of any size, into ~/Downloads: streamed from the host to the
+   * disk, never held whole. A copy that fails part way leaves nothing behind.
+   */
+  async download(hostId: HostId, path: string): Promise<{ file: string } | { error: string }> {
+    if (typeof path !== 'string' || !path) return { error: 'No file to download' }
+    const file = downloadsName(path)
+    const child = this.agents.host(hostId).catStream(path)
+    child.stdin.end()
+    let err = ''
+    child.stderr.on('data', (b: Buffer) => (err = (err + b.toString('utf8')).slice(-2000)))
+    // 'exit', not 'close': a jump host's ssh can keep stderr open after the copy is done
+    const exited = new Promise<number>((resolve) => {
+      child.on('exit', (code) => resolve(code ?? 1))
+      child.on('error', (e) => {
+        err += String(e)
+        resolve(127)
+      })
+    })
+    const out = createWriteStream(file, { flags: 'wx' })
+    let mine = false
+    out.on('open', () => (mine = true))
+    try {
+      const [, code] = await Promise.all([pipeline(child.stdout, out), exited])
+      if (code !== 0) throw new Error(err.trim().split('\n').pop() || `could not read ${path}`)
+      return { file }
+    } catch (e) {
+      child.kill()
+      // only what this download wrote: a name taken in the meantime is someone else's file
+      if (mine) rmSync(file, { force: true })
+      return { error: `Could not download ${basename(path)}: ${(e as Error).message}` }
+    }
+  }
+}
+
+/** A free name in ~/Downloads for the file: "fit.pdf", else "fit (1).pdf"… */
+function downloadsName(path: string): string {
+  const dir = app.getPath('downloads')
+  const ext = extname(basename(path))
+  const stem = basename(path, ext)
+  let file = join(dir, `${stem}${ext}`)
+  for (let n = 1; existsSync(file); n++) file = join(dir, `${stem} (${n})${ext}`)
+  return file
 }
 
 /** "mtime<TAB>size<TAB>path" lines from `kuna stat` / `kuna media`, in the order given. */

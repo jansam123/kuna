@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { app, BrowserWindow, clipboard, ipcMain, Menu, protocol, session, shell, type MenuItemConstructorOptions, type WebContents } from 'electron'
 import { IPC } from '@shared/ipc'
@@ -131,6 +131,7 @@ function registerIpc(): void {
   ipcMain.handle(IPC.mediaFetch, (_e, host: string, path: string, stamp?: string) => media.fetch(host, path, stamp))
   ipcMain.handle(IPC.mediaOpen, (_e, host: string, path: string, stamp?: string) => media.openExternal(host, path, stamp))
   ipcMain.handle(IPC.mediaSave, (_e, host: string, path: string, stamp?: string) => media.save(host, path, stamp))
+  ipcMain.handle(IPC.mediaDownload, (_e, host: string, path: string) => media.download(host, path))
   ipcMain.handle(IPC.mediaRange, (_e, host: string, path: string, stamp: string, begin: number, end: number) => media.range(host, path, stamp, begin, end))
   ipcMain.handle(IPC.mediaDrag, (e, host: string, path: string, stamp?: string) => media.drag(e.sender, host, path, stamp))
   ipcMain.handle(IPC.mediaCopy, (_e, host: string, path: string, stamp?: string, page?: number) => media.copy(host, path, stamp, page))
@@ -289,7 +290,12 @@ for (const k of Object.keys(process.env)) {
   if (/^(CLAUDECODE|CLAUDE_CODE_\w+|CLAUDE_PID|CLAUDE_JOB_DIR|CLAUDE_EFFORT|AI_AGENT)$/.test(k)) delete process.env[k]
 }
 // Separate profile for demos and tests: KUNA_USER_DATA=/tmp/kuna-demo npm start
-if (fromSource && process.env.KUNA_USER_DATA) app.setPath('userData', process.env.KUNA_USER_DATA)
+if (fromSource && process.env.KUNA_USER_DATA) {
+  app.setPath('userData', process.env.KUNA_USER_DATA)
+  // its saves and downloads stay in the throwaway profile too
+  app.setPath('downloads', join(process.env.KUNA_USER_DATA, 'Downloads'))
+  mkdirSync(app.getPath('downloads'), { recursive: true })
+}
 
 /**
  * Scripted runs for screenshots/docs: KUNA_AUTOMATION=script.js runs the file in
