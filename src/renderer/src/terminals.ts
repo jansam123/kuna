@@ -311,7 +311,7 @@ export function getTerminal(key: string): TermEntry {
   el.addEventListener(
     'mousedown',
     (ev) => {
-      // ⌘click on a web address: the page, in the viewer beside the agent; on a file it names: that file there; tmux never sees the click
+      // ⌘click on a web address: your browser (⇧⌘click: the page in the viewer beside the agent); on a file it names: that file there; tmux never sees the click
       const screen = ev.metaKey && ev.button === 0 ? el.querySelector('.xterm-screen')?.getBoundingClientRect() : undefined
       if (screen) {
         const x = Math.floor(((ev.clientX - screen.left) / screen.width) * term.cols) + 1
@@ -320,6 +320,7 @@ export function getTerminal(key: string): TermEntry {
         if (hit) {
           ev.preventDefault()
           ev.stopPropagation()
+          if (!hit.file && !ev.shiftKey) return void window.open(hit.url)
           return set({ overlay: hit.file ? { kind: 'media', key, file: hit.url } : { kind: 'media', key, url: hit.url } })
         }
       }

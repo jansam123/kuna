@@ -263,7 +263,7 @@ struct BlocksHome: View {
   @Environment(\.look) private var look
 
   var body: some View {
-    LazyVStack(spacing: 14) {
+    VStack(spacing: 14) {
       ForEach(model.tree) { tree in
         let color = Color(hex: tree.project.color)
         VStack(spacing: 0) {
@@ -331,7 +331,7 @@ struct ProjectPage: View {
   @Environment(\.look) private var look
 
   var body: some View {
-    LazyVStack(alignment: .leading, spacing: 12) {
+    VStack(alignment: .leading, spacing: 12) {
       HStack(spacing: 10) {
         if heading { Text(model.plain(tree.project.name)).font(.title2.weight(.bold)).foregroundStyle(look.text).lineLimit(2) }
         HostBadge(model: model, project: tree.project)

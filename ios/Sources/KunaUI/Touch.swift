@@ -204,14 +204,24 @@ struct CopyButton: View {
 /// A list under the tabs, while a screen opened from it covers it and for a moment after: that
 /// screen hides the tab bar, and as the list comes back it is first laid out without the bar,
 /// which moved a list left at its end down, its last rows behind the bar. With room under its
-/// end it stays where it was left.
+/// end it stays where it was left. And a list left scrolled past its end (it got shorter while it
+/// was covered), black where its rows should be, goes back to its end as soon as no finger is on it.
 private struct KeepsEnd: ViewModifier {
   let covered: Bool
   @State private var room = false
+  @State private var position = ScrollPosition()
+  @State private var past = false
+  @State private var still = true
 
   func body(content: Content) -> some View {
     content
       .contentMargins(.bottom, room ? 100 : 0, for: .scrollContent)
+      .scrollPosition($position)
+      .onScrollPhaseChange { _, phase in still = phase == .idle }
+      .onScrollGeometryChange(for: Bool.self) { g in
+        g.contentOffset.y > max(-g.contentInsets.top, g.contentSize.height - g.containerSize.height - g.contentInsets.top) + 2
+      } action: { _, now in past = now }
+      .onChange(of: past && still && !covered) { _, now in if now { withAnimation(.snappy) { position.scrollTo(edge: .bottom) } } }
       .task(id: covered) {
         if covered { return room = true }
         // until the bar is back in the list's layout (the way back takes half a second)

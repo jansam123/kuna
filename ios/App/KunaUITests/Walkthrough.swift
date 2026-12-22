@@ -318,6 +318,58 @@ final class Walkthrough: XCTestCase {
     }
   }
 
+  /// Back from an agent's conversation to the list scrolled to its end, by the back button and by a swipe from
+  /// the edge, with and without the keyboard: the list shows its rows, not black space under its end.
+  func testBackFromChat() throws {
+    // a list as long as a real one: a project of forty folders before the others
+    let original = ProcessInfo.processInfo.environment["KUNA_IMPORT"] ?? ""
+    let long = NSTemporaryDirectory() + "long.kuna"
+    if var export = (try? JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: original)))) as? [String: Any], let projects = export["projects"] as? [[String: Any]] {
+      let folders = (1...40).map { ["id": "f-long-\($0)", "path": "~/work/f\($0)", "name": "folder \($0)", "color": "#4d8dff"] }
+      export["projects"] = [["id": "p-long", "name": "Long project", "host": "cluster", "color": "#4d8dff", "agentCommand": "true", "folders": folders]] + projects
+      try? JSONSerialization.data(withJSONObject: export).write(to: URL(fileURLWithPath: long))
+    }
+    defer {
+      // the fixture's projects again, for the tests after this one
+      app.terminate()
+      app.launchArguments = ["-lock", "NO", "-kunaStill", "YES", "-kunaImport", original]
+      app.launch()
+      _ = app.buttons["agent-aaaa1111"].waitForExistence(timeout: 40)
+    }
+    app.launchArguments = ["-lock", "NO", "-kunaStill", "YES", "-opensTerminal", "NO", "-kunaImport", long]
+    app.launch()
+    let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'agent-' AND NOT identifier BEGINSWITH 'agent-delete'"))
+    sleep(8)
+    for terminal in [false, true] {
+      for (swipe, keyboard) in [(false, false), (false, true), (true, false), (true, true)] {
+        let how = "\(terminal ? "terminal" : "chat")\(swipe ? "-swipe" : "")\(keyboard ? "-keyboard" : "")"
+        for _ in 0..<12 { app.swipeUp(velocity: .fast) }
+        sleep(1)
+        guard let row = rows.allElementsBoundByIndex.last(where: \.isHittable) else { XCTFail("no row at the list's end"); continue }
+        row.tap()
+        guard wait(app.buttons["open-terminal"], 20, "the agent's screen") else { continue }
+        if terminal { app.buttons["open-terminal"].tap() }
+        let key = app.buttons[terminal ? "key-Keyboard" : "keyboard"]
+        guard wait(key, 10, "the keyboard's button") else { continue }
+        sleep(2)
+        if keyboard {
+          key.tap()
+          _ = app.keyboards.firstMatch.waitForExistence(timeout: 5)
+        }
+        if swipe {
+          app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+        } else {
+          app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+        sleep(2)
+        shot("back-\(how)")
+        XCTAssertTrue(rows.allElementsBoundByIndex.contains(where: \.isHittable), "back from the agent (\(how)): no row of the list in view")
+        // the screen it opens on next time is the conversation again
+        if terminal, rows.allElementsBoundByIndex.contains(where: \.isHittable) == false { app.swipeDown() }
+      }
+    }
+  }
+
   /// A terminal on screen leaves the app idle for XCUITest: every step there is quick.
   func testTerminalIsQuick() throws {
     app.launchArguments = ["-lock", "NO", "-kunaStill", "YES", "-opensTerminal", "NO"]

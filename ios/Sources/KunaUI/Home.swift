@@ -19,7 +19,8 @@ struct HomeView: View {
     let style = HomeLook(rawValue: homeLook) ?? .blocks
     let actions = $sheets.actions(model: model, path: $path, notice: $notice)
     ScrollView {
-      LazyVStack(alignment: .leading, spacing: 18) {
+      // not lazy: a lazy stack laid out again on coming back guessed its height, and was left scrolled past its end
+      VStack(alignment: .leading, spacing: 18) {
         if !troubled.isEmpty || model.state.projects.isEmpty {
           VStack(spacing: 18) {
             ForEach(troubled) { link in HostBanner(model: model, link: link, edit: hosts) }
